@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Typinator – 10-finger typing</title>
+<style>
+  :root {
+    --pinky: #f4a3b4; --ring: #f9d27a; --middle: #9fdf9a; --lindex: #8fc3f2; --rindex: #c3a6f0; --thumb: #d6d6d6;
+  }
+  body { font-family: system-ui, sans-serif; background: #fafafa; color: #222; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+  h1 { margin: 0 0 .5rem; }
+  header { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
+  #info { flex: 1; }
+  select, button { font: inherit; padding: .3rem .6rem; }
+  #text { font: 1.8rem/1.6 ui-monospace, monospace; background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 1rem; margin: 1rem 0; min-height: 4rem; word-break: break-all; }
+  #text span.ok { color: #2a8a2a; }
+  #text span.bad { color: #fff; background: #d33; }
+  #text span.cur { border-bottom: 3px solid #333; background: #ffef9e; }
+  #stats { min-height: 1.5rem; }
+  #howto { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: .6rem 1rem; margin-top: 1rem; }
+  #howto summary { cursor: pointer; }
+  #howto li { margin: .3rem 0; }
+  #kb { display: flex; flex-direction: column; gap: 6px; align-items: center; margin-top: 1rem; user-select: none; }
+  .row { display: flex; gap: 6px; }
+  .key { width: 52px; height: 52px; border-radius: 6px; display: grid; place-items: center; font: 1.1rem ui-monospace, monospace; border: 1px solid #0002; }
+  .key.home { box-shadow: inset 0 -4px 0 #0003; }
+  .key.space { width: 340px; }
+  .key.next { outline: 4px solid #222; }
+  .key.hidden { color: transparent; }
+  .pinky { background: var(--pinky); } .ring { background: var(--ring); } .middle { background: var(--middle); }
+  .lindex { background: var(--lindex); } .rindex { background: var(--rindex); } .thumb { background: var(--thumb); }
+  #legend { display: flex; gap: 1rem; justify-content: center; margin-top: .8rem; font-size: .85rem; flex-wrap: wrap; }
+  #legend span::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 4px; vertical-align: middle; background: var(--c); }
+</style>
+</head>
+<body>
+<h1>Typinator</h1>
+<header>
+  <div id="info"></div>
+  <select id="levelSel" aria-label="Level"></select>
+  <button id="restart">Restart (Esc)</button>
+  <button id="reset">Reset progress</button>
+</header>
+<details id="howto">
+  <summary><b>How to place your hands</b></summary>
+  <ol>
+    <li><b>Find the bumps.</b> The <b>F</b> and <b>J</b> keys have a small ridge. Rest your left index finger on F and your right index finger on J, without looking.</li>
+    <li><b>Home row.</b> Let the other fingers fall next to them: left hand <b>a s d f</b> (pinky → index), right hand <b>j k l ;</b> (index → pinky).</li>
+    <li><b>Thumbs.</b> Both thumbs rest lightly on the <b>space bar</b>. Use whichever thumb feels natural.</li>
+    <li><b>Stay in your zone.</b> Each colour on the keyboard below belongs to one finger. Only press keys in that finger's colour. The index fingers also cover the middle columns (<b>g</b>, <b>h</b> and the keys above and below them).</li>
+    <li><b>Always return.</b> After each keystroke, move the finger back to its home key.</li>
+    <li><b>Posture.</b> Sit up straight, elbows at about 90°, wrists relaxed and just above the keyboard. Curve your fingers slightly, as if holding a ball.</li>
+    <li><b>Don't look down.</b> Keep your eyes on the screen. Accuracy comes first; speed follows by itself.</li>
+  </ol>
+</details>
+<div id="text" aria-live="polite"></div>
+<div id="stats"></div>
+<div id="kb"></div>
+<div id="legend">
+  <span style="--c:var(--pinky)">pinky</span><span style="--c:var(--ring)">ring</span><span style="--c:var(--middle)">middle</span>
+  <span style="--c:var(--lindex)">left index</span><span style="--c:var(--rindex)">right index</span><span style="--c:var(--thumb)">thumbs</span>
+</div>
+
+<script>
+// Scheidegger-style progression: home row from the index fingers outwards, then reaches up/down per finger zone.
+const LEVELS = ['fj', 'dk', 'sl', 'a;', 'gh', 'ei', 'ru', 'ty', 'ow', 'nv', 'mc', 'bp', ',.', 'qx', 'z'];
+const PASS_ACCURACY = 90;
+// Letters are hidden on the keyboard once they were introduced this many levels ago.
+const HIDE_AFTER = 2;
+
+const ROWS = ['qwertyuiop', 'asdfghjkl;', 'zxcvbnm,.'];
+const FINGER = {};
+['qaz', 'p;', 'wsx', 'ol.', 'edc', 'ik,', 'rfvtgb', 'yhnujm'].forEach((keys, i) =>
+  [...keys].forEach(k => FINGER[k] = ['pinky', 'pinky', 'ring', 'ring', 'middle', 'middle', 'lindex', 'rindex'][i]));
+
+const WORDS = `the of and to in is it you that he was for on are as with his they at be this have from or one had by word but not
+what all were we when your can said there use an each which she do how their if will up other about out many then them these so
+some her would make like him into time has look two more write go see number no way could people my than first water been call who
+oil its now find long down day did get come made may part over new sound take only little work know place year live me back give
+most very after thing our just name good sentence man think say great where help through much before line right too mean old any
+same tell boy follow came want show also around form three small set put end does another well large must big even such because
+turn here why ask went men read need land different home us move try kind hand picture again change off play spell air away animal
+house point page letter mother answer found study still learn should world high every near add food between own below country plant
+last school father keep tree never start city earth eye light thought head under story saw left few while along might close something
+seem next hard open example begin life always those both paper together got group often run important until children side feet car
+mile night walk white sea began grow took river four carry state once book hear stop without second later miss idea enough eat face
+watch far really almost let above girl sometimes mountain cut young talk soon list song being leave family fall jade jak kids
+dad ask lad salad flask desk disk lake fake like life file fish dish sash glass hall gold shell deal idea seal sale fill kill skill
+ready drive tired fried quiz zero jazz box fox mix exit`.split(/\s+/);
+
+const save = JSON.parse(localStorage.getItem('typinator') || 'null') || { level: 0, stage: 0, unlocked: 0 };
+const persist = () => localStorage.setItem('typinator', JSON.stringify(save));
+
+let target = '', pos = 0, errors = 0, startTime = 0, typedOk = [];
+
+const learned = lvl => LEVELS.slice(0, lvl + 1).join('');
+const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+const wordsFor = lvl => WORDS.filter(w => [...w].every(c => learned(lvl).includes(c)));
+const hasWords = lvl => wordsFor(lvl).length >= 6;
+const stages = lvl => hasWords(lvl) ? ['patterns', 'words'] : ['patterns'];
+
+function makePatterns(lvl) {
+  const fresh = [...LEVELS[lvl]], all = [...learned(lvl)];
+  const groups = [];
+  // ponytail: fixed drill shapes; add more variety if learners get bored
+  for (const c of fresh) groups.push(c.repeat(3));
+  if (fresh.length === 2) groups.push(fresh.join('') + fresh.join(''), fresh[1] + fresh[0] + fresh[1] + fresh[0]);
+  while (groups.length < 12) {
+    const len = 3 + Math.floor(Math.random() * 3);
+    // half the characters come from the new letters
+    groups.push(Array.from({ length: len }, () => pick(Math.random() < .5 ? fresh : all)).join(''));
+  }
+  return groups.join(' ');
+}
+
+function makeWords(lvl) {
+  const pool = wordsFor(lvl);
+  // prefer words that contain the new letters
+  const withNew = pool.filter(w => [...LEVELS[lvl]].some(c => w.includes(c)));
+  return Array.from({ length: 12 }, () => pick(withNew.length && Math.random() < .6 ? withNew : pool)).join(' ');
+}
+
+function buildKeyboard() {
+  const kb = document.getElementById('kb');
+  kb.innerHTML = '';
+  ROWS.forEach((row, r) => {
+    const div = document.createElement('div');
+    div.className = 'row';
+    div.style.marginLeft = r * 24 + 'px';
+    for (const k of row) {
+      const el = document.createElement('div');
+      el.className = `key ${FINGER[k]}` + ('fj'.includes(k) ? ' home' : '');
+      el.dataset.k = k;
+      el.textContent = k;
+      div.append(el);
+    }
+    kb.append(div);
+  });
+  const sp = document.createElement('div');
+  sp.innerHTML = '<div class="key space thumb" data-k=" ">space</div>';
+  kb.append(sp);
+}
+
+function updateKeyboard() {
+  const lvl = save.level;
+  document.querySelectorAll('.key').forEach(el => {
+    const k = el.dataset.k;
+    const intro = LEVELS.findIndex(s => s.includes(k));
+    const hide = k !== ' ' && (lvl === LEVELS.length - 1 ? intro !== lvl : intro >= 0 && intro <= lvl - HIDE_AFTER);
+    el.classList.toggle('hidden', hide);
+    el.classList.toggle('next', k === target[pos]);
+  });
+}
+
+function render() {
+  document.getElementById('text').innerHTML = [...target].map((c, i) => {
+    const cls = i < pos ? (typedOk[i] ? 'ok' : 'bad') : i === pos ? 'cur' : '';
+    return `<span class="${cls}">${c === ' ' ? '&nbsp;' : c}</span>`;
+  }).join('');
+  updateKeyboard();
+}
+
+function startExercise() {
+  const lvl = save.level, st = stages(lvl);
+  if (save.stage >= st.length) save.stage = 0;
+  const kind = st[save.stage];
+  target = kind === 'words' ? makeWords(lvl) : makePatterns(lvl);
+  pos = 0; errors = 0; startTime = 0; typedOk = [];
+  document.getElementById('info').innerHTML =
+    `<b>Level ${lvl + 1}/${LEVELS.length}</b> – ${kind} (${save.stage + 1}/${st.length}) – new keys: <b>${LEVELS[lvl].split('').join(' ')}</b>`;
+  document.getElementById('stats').textContent = 'Start typing…';
+  const sel = document.getElementById('levelSel');
+  sel.innerHTML = LEVELS.map((s, i) => `<option value="${i}" ${i > save.unlocked ? 'disabled' : ''}>Level ${i + 1}: ${s}</option>`).join('');
+  sel.value = lvl;
+  render();
+}
+
+function finish() {
+  const minutes = (Date.now() - startTime) / 60000;
+  const kpm = Math.round(target.length / minutes); // keystrokes (characters) per minute
+  const wpm = Math.round(kpm / 5);
+  const acc = Math.round(100 * typedOk.filter(Boolean).length / target.length);
+  const passed = acc >= PASS_ACCURACY;
+  let msg = `${kpm} keystrokes/min, ${wpm} WPM, ${acc}% accuracy. `;
+  if (passed) {
+    save.stage++;
+    if (save.stage >= stages(save.level).length) {
+      if (save.level < LEVELS.length - 1) {
+        save.level++; save.stage = 0;
+        save.unlocked = Math.max(save.unlocked, save.level);
+        msg += 'Level complete! ';
+      } else {
+        save.stage = 0;
+        msg += 'All levels done – keep practising! ';
+      }
+    }
+    persist();
+  } else msg += `Need ${PASS_ACCURACY}% to advance. `;
+  startExercise();
+  document.getElementById('stats').textContent = msg + 'Next exercise ready.';
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') return startExercise();
+  if (e.key.length !== 1 || e.ctrlKey || e.metaKey || e.altKey || e.target.tagName === 'SELECT') return;
+  e.preventDefault();
+  if (!startTime) startTime = Date.now();
+  const ok = e.key.toLowerCase() === target[pos];
+  if (!ok) {
+    errors++;
+    // wrong key: flash it red, don't advance (forces correction)
+    typedOk[pos] = false;
+    document.querySelector('#text .cur')?.classList.add('bad');
+    return;
+  }
+  typedOk[pos] ??= true;
+  pos++;
+  if (pos >= target.length) return finish();
+  render();
+});
+
+document.getElementById('levelSel').onchange = e => { save.level = +e.target.value; save.stage = 0; persist(); e.target.blur(); startExercise(); };
+document.getElementById('restart').onclick = e => { e.target.blur(); startExercise(); };
+document.getElementById('reset').onclick = e => {
+  e.target.blur();
+  if (confirm('Reset all progress?')) { Object.assign(save, { level: 0, stage: 0, unlocked: 0 }); persist(); startExercise(); }
+};
+
+// beginners see the hand placement guide open
+document.getElementById('howto').open = save.level === 0 && save.unlocked === 0;
+// drop focus so the space bar types instead of toggling the guide
+document.getElementById('howto').ontoggle = () => document.activeElement.blur();
+buildKeyboard();
+startExercise();
+</script>
+</body>
+</html>
