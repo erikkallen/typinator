@@ -23,7 +23,7 @@ keys a few at a time, starting from the home row.
 
 ## Usage
 
-Open `index.html` in a browser. That's it: there's no build step and nothing to install.
+Play it online at **https://erikkallen.nl/typinator/**, or open `index.html` in a browser. That's it: there's no build step and nothing to install.
 
 Keys:
 
