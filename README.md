@@ -18,6 +18,11 @@ keys a few at a time, starting from the home row.
 - **Hand placement guide**, opened automatically for new learners.
 - **Results after each exercise:** keystrokes per minute, words per minute and accuracy. You need
   90% accuracy to move on.
+- **Practise your mistakes.** Every wrong key is remembered as a letter pair (e.g. `de` when the
+  `e` after `d` went wrong) together with the word. After each level a **bonus round** drills your
+  hardest pairs, words containing them and the exact words you missed. Pairs you type correctly
+  slowly drop out. Use **Practise my mistakes** to run a bonus round at any time. Your top trouble
+  spots are shown after each exercise.
 - **Progress is saved** in your browser (`localStorage`), so you can continue where you left off.
   You can jump back to any unlocked level or reset your progress.
 

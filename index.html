@@ -40,6 +40,7 @@
 <header>
   <div id="info"></div>
   <select id="levelSel" aria-label="Level"></select>
+  <button id="practice">Practise my mistakes</button>
   <button id="restart">Restart (Esc)</button>
   <button id="reset">Reset progress</button>
 </header>
@@ -90,10 +91,44 @@ watch far really almost let above girl sometimes mountain cut young talk soon li
 dad ask lad salad flask desk disk lake fake like life file fish dish sash glass hall gold shell deal idea seal sale fill kill skill
 ready drive tired fried quiz zero jazz box fox mix exit`.split(/\s+/);
 
-const save = JSON.parse(localStorage.getItem('typinator') || 'null') || { level: 0, stage: 0, unlocked: 0 };
+const save = Object.assign({ level: 0, stage: 0, unlocked: 0, mistakes: {}, missedWords: [] },
+  JSON.parse(localStorage.getItem('typinator') || 'null'));
 const persist = () => localStorage.setItem('typinator', JSON.stringify(save));
 
-let target = '', pos = 0, errors = 0, startTime = 0, typedOk = [];
+let target = '', pos = 0, errors = 0, startTime = 0, typedOk = [], bonus = false;
+
+// Mistakes are tracked per letter pair (previous + current letter), since most errors happen on the move between keys.
+const pairAt = i => target.slice(Math.max(0, i - 1), i + 1).trim();
+const wordAt = i => target.slice(target.lastIndexOf(' ', i) + 1).split(' ')[0];
+const hardPairs = (n = 5) => Object.entries(save.mistakes).sort((a, b) => b[1] - a[1]).slice(0, n).map(([p]) => p);
+
+function recordMistake(i) {
+  const p = pairAt(i);
+  save.mistakes[p] = (save.mistakes[p] || 0) + 1;
+  const w = wordAt(i);
+  // ponytail: keep the last 15 missed words; older ones are covered by the pair scores
+  save.missedWords = [w, ...save.missedWords.filter(x => x !== w)].slice(0, 15);
+}
+
+function recordCorrect(i) {
+  const p = pairAt(i);
+  // typing a hard pair right lets it slowly drop out of the bonus round
+  if (p in save.mistakes && (save.mistakes[p] -= .5) <= 0) delete save.mistakes[p];
+}
+
+function makeBonus() {
+  const pairs = hardPairs(), groups = [];
+  const pool = wordsFor(save.unlocked);
+  for (const p of pairs) {
+    groups.push(p.length === 2 ? p + p : p.repeat(3), p.length === 2 ? p + p[0] : p.repeat(2));
+    const words = pool.filter(w => w.includes(p));
+    for (let n = 0; n < 2 && words.length; n++) groups.push(pick(words));
+  }
+  groups.push(...save.missedWords.slice(0, 6));
+  return groups.sort(() => Math.random() - .5).slice(0, 18).join(' ');
+}
+
+const troubleSpots = () => hardPairs(3).length ? ` Trouble spots: ${hardPairs(3).join(', ')}.` : '';
 
 const learned = lvl => LEVELS.slice(0, lvl + 1).join('');
 const pick = arr => arr[Math.floor(Math.random() * arr.length)];
@@ -165,11 +200,13 @@ function render() {
 function startExercise() {
   const lvl = save.level, st = stages(lvl);
   if (save.stage >= st.length) save.stage = 0;
+  if (bonus && !hardPairs().length) bonus = false;
   const kind = st[save.stage];
-  target = kind === 'words' ? makeWords(lvl) : makePatterns(lvl);
+  target = bonus ? makeBonus() : kind === 'words' ? makeWords(lvl) : makePatterns(lvl);
   pos = 0; errors = 0; startTime = 0; typedOk = [];
-  document.getElementById('info').innerHTML =
-    `<b>Level ${lvl + 1}/${LEVELS.length}</b> – ${kind} (${save.stage + 1}/${st.length}) – new keys: <b>${LEVELS[lvl].split('').join(' ')}</b>`;
+  document.getElementById('info').innerHTML = bonus
+    ? `<b>Bonus round</b> – practise your mistakes (doesn't count towards passing)`
+    : `<b>Level ${lvl + 1}/${LEVELS.length}</b> – ${kind} (${save.stage + 1}/${st.length}) – new keys: <b>${LEVELS[lvl].split('').join(' ')}</b>`;
   document.getElementById('stats').textContent = 'Start typing…';
   const sel = document.getElementById('levelSel');
   sel.innerHTML = LEVELS.map((s, i) => `<option value="${i}" ${i > save.unlocked ? 'disabled' : ''}>Level ${i + 1}: ${s}</option>`).join('');
@@ -184,22 +221,31 @@ function finish() {
   const acc = Math.round(100 * typedOk.filter(Boolean).length / target.length);
   const passed = acc >= PASS_ACCURACY;
   let msg = `${kpm} keystrokes/min, ${wpm} WPM, ${acc}% accuracy. `;
-  if (passed) {
+  if (bonus) {
+    bonus = false;
+    persist();
+    msg += 'Bonus round done! ';
+  } else if (passed) {
     save.stage++;
     if (save.stage >= stages(save.level).length) {
       if (save.level < LEVELS.length - 1) {
         save.level++; save.stage = 0;
         save.unlocked = Math.max(save.unlocked, save.level);
         msg += 'Level complete! ';
+        bonus = hardPairs().length > 0;
+        if (bonus) msg += 'Up next: a bonus round with your hard combinations. ';
       } else {
         save.stage = 0;
         msg += 'All levels done – keep practising! ';
       }
     }
     persist();
-  } else msg += `Need ${PASS_ACCURACY}% to advance. `;
+  } else {
+    persist();
+    msg += `Need ${PASS_ACCURACY}% to advance. `;
+  }
   startExercise();
-  document.getElementById('stats').textContent = msg + 'Next exercise ready.';
+  document.getElementById('stats').textContent = msg + 'Next exercise ready.' + troubleSpots();
 }
 
 document.addEventListener('keydown', e => {
@@ -209,23 +255,30 @@ document.addEventListener('keydown', e => {
   if (!startTime) startTime = Date.now();
   const ok = e.key.toLowerCase() === target[pos];
   if (!ok) {
+    if (typedOk[pos] === undefined) recordMistake(pos);
     errors++;
     // wrong key: flash it red, don't advance (forces correction)
     typedOk[pos] = false;
     document.querySelector('#text .cur')?.classList.add('bad');
     return;
   }
-  typedOk[pos] ??= true;
+  if (typedOk[pos] === undefined) { typedOk[pos] = true; recordCorrect(pos); }
   pos++;
   if (pos >= target.length) return finish();
   render();
 });
 
-document.getElementById('levelSel').onchange = e => { save.level = +e.target.value; save.stage = 0; persist(); e.target.blur(); startExercise(); };
+document.getElementById('levelSel').onchange = e => { bonus = false; save.level = +e.target.value; save.stage = 0; persist(); e.target.blur(); startExercise(); };
+document.getElementById('practice').onclick = e => {
+  e.target.blur();
+  if (!hardPairs().length) return document.getElementById('stats').textContent = 'No mistakes recorded yet – nice!';
+  bonus = true;
+  startExercise();
+};
 document.getElementById('restart').onclick = e => { e.target.blur(); startExercise(); };
 document.getElementById('reset').onclick = e => {
   e.target.blur();
-  if (confirm('Reset all progress?')) { Object.assign(save, { level: 0, stage: 0, unlocked: 0 }); persist(); startExercise(); }
+  if (confirm('Reset all progress?')) { bonus = false; Object.assign(save, { level: 0, stage: 0, unlocked: 0, mistakes: {}, missedWords: [] }); persist(); startExercise(); }
 };
 
 // beginners see the hand placement guide open
