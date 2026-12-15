@@ -6,7 +6,8 @@
 <title>Typinator – 10-finger typing</title>
 <style>
   :root {
-    --pinky: #f4a3b4; --ring: #f9d27a; --middle: #9fdf9a; --lindex: #8fc3f2; --rindex: #c3a6f0; --thumb: #d6d6d6;
+    /* Scheidegger chart: pinky yellow, ring green, middle red, index blue, space bar dark */
+    --pinky: #f7d84a; --ring: #7cc96b; --middle: #ee6b6b; --index: #6aa8e8; --thumb: #3a3a3a;
   }
   body { font-family: system-ui, sans-serif; background: #fafafa; color: #222; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
   h1 { margin: 0 0 .5rem; }
@@ -26,10 +27,10 @@
   .key { width: 52px; height: 52px; border-radius: 6px; display: grid; place-items: center; font: 1.1rem ui-monospace, monospace; border: 1px solid #0002; }
   .key.home { box-shadow: inset 0 -4px 0 #0003; }
   .key.space { width: 340px; }
-  .key.next { outline: 4px solid #222; }
+  .key.next { outline: 4px solid #222; outline-offset: 2px; }
   .key.hidden { color: transparent; }
   .pinky { background: var(--pinky); } .ring { background: var(--ring); } .middle { background: var(--middle); }
-  .lindex { background: var(--lindex); } .rindex { background: var(--rindex); } .thumb { background: var(--thumb); }
+  .index { background: var(--index); } .thumb { background: var(--thumb); color: #fff; }
   #legend { display: flex; gap: 1rem; justify-content: center; margin-top: .8rem; font-size: .85rem; flex-wrap: wrap; }
   #legend span::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 4px; vertical-align: middle; background: var(--c); }
 </style>
@@ -48,7 +49,7 @@
     <li><b>Find the bumps.</b> The <b>F</b> and <b>J</b> keys have a small ridge. Rest your left index finger on F and your right index finger on J, without looking.</li>
     <li><b>Home row.</b> Let the other fingers fall next to them: left hand <b>a s d f</b> (pinky → index), right hand <b>j k l ;</b> (index → pinky).</li>
     <li><b>Thumbs.</b> Both thumbs rest lightly on the <b>space bar</b>. Use whichever thumb feels natural.</li>
-    <li><b>Stay in your zone.</b> Each colour on the keyboard below belongs to one finger. Only press keys in that finger's colour. The index fingers also cover the middle columns (<b>g</b>, <b>h</b> and the keys above and below them).</li>
+    <li><b>Stay in your zone.</b> Each colour on the keyboard below belongs to one finger, the same on both hands: pinkies yellow, ring fingers green, middle fingers red, index fingers blue. Only press keys in that finger's colour. The index fingers also cover the middle columns (<b>g</b>, <b>h</b> and the keys above and below them).</li>
     <li><b>Always return.</b> After each keystroke, move the finger back to its home key.</li>
     <li><b>Posture.</b> Sit up straight, elbows at about 90°, wrists relaxed and just above the keyboard. Curve your fingers slightly, as if holding a ball.</li>
     <li><b>Don't look down.</b> Keep your eyes on the screen. Accuracy comes first; speed follows by itself.</li>
@@ -59,7 +60,7 @@
 <div id="kb"></div>
 <div id="legend">
   <span style="--c:var(--pinky)">pinky</span><span style="--c:var(--ring)">ring</span><span style="--c:var(--middle)">middle</span>
-  <span style="--c:var(--lindex)">left index</span><span style="--c:var(--rindex)">right index</span><span style="--c:var(--thumb)">thumbs</span>
+  <span style="--c:var(--index)">index</span><span style="--c:var(--thumb)">thumbs</span>
 </div>
 
 <script>
@@ -72,7 +73,7 @@ const HIDE_AFTER = 2;
 const ROWS = ['qwertyuiop', 'asdfghjkl;', 'zxcvbnm,.'];
 const FINGER = {};
 ['qaz', 'p;', 'wsx', 'ol.', 'edc', 'ik,', 'rfvtgb', 'yhnujm'].forEach((keys, i) =>
-  [...keys].forEach(k => FINGER[k] = ['pinky', 'pinky', 'ring', 'ring', 'middle', 'middle', 'lindex', 'rindex'][i]));
+  [...keys].forEach(k => FINGER[k] = ['pinky', 'pinky', 'ring', 'ring', 'middle', 'middle', 'index', 'index'][i]));
 
 const WORDS = `the of and to in is it you that he was for on are as with his they at be this have from or one had by word but not
 what all were we when your can said there use an each which she do how their if will up other about out many then them these so
